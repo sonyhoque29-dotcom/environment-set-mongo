@@ -1,0 +1,124 @@
+services:
+  # MongoDB Node 1 - Phase 1 (No Auth)
+  mongo1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mongo1
+    hostname: mongo1
+    command: mongod --replSet ${MONGO_REPLICA_SET_NAME} --bind_ip_all
+    volumes:
+      - mongo1-data:/data/db
+      - mongo1-config:/data/configdb
+    networks:
+      - mongo-cluster
+    healthcheck:
+      test: |
+        mongosh --quiet --eval "
+          try {
+            db.adminCommand('ping');
+          } catch (e) {
+            quit(1);
+          }
+        " || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  # MongoDB Node 2 - Phase 1 (No Auth)
+  mongo2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mongo2
+    hostname: mongo2
+    command: mongod --replSet ${MONGO_REPLICA_SET_NAME} --bind_ip_all
+    volumes:
+      - mongo2-data:/data/db
+      - mongo2-config:/data/configdb
+    networks:
+      - mongo-cluster
+    healthcheck:
+      test: |
+        mongosh --quiet --eval "
+          try {
+            db.adminCommand('ping');
+          } catch (e) {
+            quit(1);
+          }
+        " || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  # MongoDB Node 3 - Phase 1 (No Auth)
+  mongo3:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mongo3
+    hostname: mongo3
+    command: mongod --replSet ${MONGO_REPLICA_SET_NAME} --bind_ip_all
+    volumes:
+      - mongo3-data:/data/db
+      - mongo3-config:/data/configdb
+    networks:
+      - mongo-cluster
+    healthcheck:
+      test: |
+        mongosh --quiet --eval "
+          try {
+            db.adminCommand('ping');
+          } catch (e) {
+            quit(1);
+          }
+        " || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  # Replica Set Initialization Container
+  mongo-init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mongo-init
+    depends_on:
+      mongo1:
+        condition: service_healthy
+      mongo2:
+        condition: service_healthy
+      mongo3:
+        condition: service_healthy
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_APP_DATABASE: ${MONGO_APP_DATABASE}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+      MONGO_REPLICA_SET_NAME: ${MONGO_REPLICA_SET_NAME}
+    networks:
+      - mongo-cluster
+    entrypoint: [ "/scripts/init-replset.sh" ]
+    restart: "no"
+
+volumes:
+  mongo1-data:
+    driver: local
+  mongo1-config:
+    driver: local
+  mongo2-data:
+    driver: local
+  mongo2-config:
+    driver: local
+  mongo3-data:
+    driver: local
+  mongo3-config:
+    driver: local
+
+networks:
+  mongo-cluster:
+    driver: bridge
